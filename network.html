@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>网络服务器与通信协议 · 交互工程图鉴 | PyStep Lab</title>
+  <link rel="stylesheet" href="./src/styles/network.css" />
+</head>
+<body>
+  <!-- 顶部磨砂控制栏 -->
+  <header class="net-header">
+    <div class="net-header-inner">
+      <div class="net-brand" data-go-home="1" title="返回首页目录与知识链 (快捷键 Esc)">
+        <div class="net-brand-badge" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="5" r="2.5"></circle>
+            <circle cx="5" cy="18" r="2.5"></circle>
+            <circle cx="19" cy="18" r="2.5"></circle>
+            <path d="M10.7 7.2 6.3 15.8M13.3 7.2l4.4 8.6M7.5 18h9"></path>
+          </svg>
+        </div>
+        <div class="net-brand-text">
+          <div class="net-brand-title">网络服务器与通信协议 · 交互图鉴</div>
+          <div class="net-brand-sub">从物理信号到云原生全链路 · 13 环因果链条与实时模拟器</div>
+        </div>
+      </div>
+
+      <div class="net-progress-pill" title="已标记掌握的章节进度（自动保存在本地）">
+        <span id="net-progress-label">已掌握 0 / 13 章</span>
+        <div class="net-progress-track">
+          <div id="net-progress-fill" class="net-progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="net-header-actions">
+        <a href="#lab-quiz" data-open-quiz="1" class="net-btn-link">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span>20 题验收</span>
+        </a>
+        <a href="./index.html" class="net-btn-link net-btn-link--primary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+          <span>Python 工作台</span>
+        </a>
+      </div>
+    </div>
+    <div id="net-scroll-bar" class="net-scroll-bar"></div>
+  </header>
+
+  <!-- 精密工程图鉴 Masthead（紧凑留白，首屏直达知识链条与目录） -->
+  <section class="net-masthead">
+    <div class="net-masthead-panel">
+      <div class="net-masthead-grid">
+        <div>
+          <div class="net-kicker-row">
+            <span class="net-eyebrow">NETWORK ARCHITECTURE ATLAS · 13-NODE CHAIN</span>
+          </div>
+          <h1>网络服务器与通信协议交互图鉴</h1>
+          <p class="net-masthead-desc">
+            用一条<strong>环环相扣的 13 阶因果链条</strong>，串联 DNS、路由 NAT、TCP/UDP、内核 <code>epoll</code>、HTTP/TLS 与 DNS/WebRTC 泄露防护、实时推送、Nginx/CDN、Redis 限流、数据库熔断、云原生与 TraceID 排错。点击下方任意章节标题进入沉浸实验。
+          </p>
+          <div class="net-stats-strip">
+            <span class="net-stat-chip"><strong>13</strong> 环因果章节</span>
+            <span class="net-stat-chip"><strong>12</strong> 个实时模拟器</span>
+            <span class="net-stat-chip"><strong>12</strong> 类安全与网络泄露</span>
+            <span class="net-stat-chip"><strong>10</strong> 问高频 FAQ</span>
+            <span class="net-stat-chip"><strong>20</strong> 道实战验收</span>
+          </div>
+        </div>
+
+        <div class="net-command-dock">
+          <div class="net-search-wrap">
+            <span class="net-search-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.35-4.35"></path>
+              </svg>
+            </span>
+            <input
+              id="net-search-input"
+              class="net-search-input"
+              type="search"
+              autocomplete="off"
+              placeholder="筛选章节或关键词（如 DNS、WebRTC、Redis、429、泄露）..."
+            />
+            <kbd class="net-search-kbd">/</kbd>
+          </div>
+          <div class="net-hotkey-row">
+            <span class="net-hotkey-item"><kbd>/</kbd> 快速检索</span>
+            <span class="net-hotkey-item"><kbd>←</kbd><kbd>→</kbd> 章节切换</span>
+            <span class="net-hotkey-item"><kbd>M</kbd> 标记已掌握</span>
+            <span class="net-hotkey-item"><kbd>Esc</kbd> 返回目录总览</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 首页总览视图：只放「13 环因果知识链条 + 四大篇章卡片目录」 -->
+  <main id="net-home-view" class="net-home-shell" aria-label="知识链条与章节目录"></main>
+
+  <!-- 单章沉浸阅读视图：点进任意章节标题后展示，左侧随时切换，顶部一键回首页 -->
+  <main id="net-reader-view" class="net-shell" aria-label="章节阅读区">
+    <aside class="net-toc" aria-label="章节目录">
+      <button type="button" class="net-toc-home-btn" data-go-home="1">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+        </svg>
+        <span>返回目录与链条</span>
+        <kbd style="background:rgba(255,255,255,0.14);color:#e2e8f0;border-color:rgba(255,255,255,0.22);box-shadow:none;">Esc</kbd>
+      </button>
+      <div class="net-toc-title">学习路线目录</div>
+      <nav id="net-toc-list" class="net-toc-list"></nav>
+      <div class="net-toc-tip">
+        快捷键提示：阅读时按 <kbd>←</kbd> <kbd>→</kbd> 切章，按 <kbd>M</kbd> 打卡本章，按 <kbd>Esc</kbd> 秒回首页知识链。
+      </div>
+    </aside>
+
+    <div id="net-content" class="net-content"></div>
+  </main>
+
+  <footer class="net-footer">
+    PyStep Lab · 网络服务器与通信协议交互工程图鉴 · 零外部依赖 · 本地实时演算
+  </footer>
+
+  <!-- 右下角即时反馈 Toast -->
+  <div id="net-toast" class="net-toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./src/network.js"></script>
+</body>
+</html>

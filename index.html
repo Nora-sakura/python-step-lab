@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PyStep Lab · 零基础 Python 渐进式交互学习工作台</title>
+  <link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            surface: '#F7F8FA',
+            panel: '#FFFFFF',
+            ink: '#1E293B',
+            muted: '#64748B',
+            brand: {
+              50: '#EEF6FF',
+              100: '#D9EBFF',
+              500: '#2563EB',
+              600: '#1D4ED8',
+              700: '#1E40AF',
+            },
+            mint: {
+              50: '#ECFDF5',
+              100: '#D1FAE5',
+              600: '#059669',
+              700: '#047857',
+            },
+            amberSoft: {
+              50: '#FFFBEB',
+              100: '#FEF3C7',
+              600: '#D97706',
+              700: '#B45309',
+            }
+          },
+          fontFamily: {
+            sans: ['"Inter"', '"PingFang SC"', '"Microsoft YaHei"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', '"Cascadia Code"', '"Consolas"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script type="importmap">
+    {
+      "imports": {
+        "style-mod": "https://esm.sh/style-mod@4.1.2",
+        "w3c-keyname": "https://esm.sh/w3c-keyname@2.2.8",
+        "crelt": "https://esm.sh/crelt@1.0.6",
+        "@marijn/find-cluster-break": "https://esm.sh/@marijn/find-cluster-break@1.0.2",
+        "@lezer/": "https://esm.sh/*@lezer/",
+        "@codemirror/": "https://esm.sh/*@codemirror/",
+        "codemirror": "https://esm.sh/*codemirror@6.0.1"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="./src/styles/app.css" />
+  <link rel="stylesheet" href="./src/styles/splash.css" />
+</head>
+<body class="bg-surface text-ink font-sans antialiased h-screen w-screen overflow-hidden flex flex-col splash-active">
+  <!-- 首屏启动加载容器（加载完毕退场后彻底从 DOM 移除，零残留） -->
+  <div id="splash-screen-root" style="position:fixed;inset:0;z-index:9999;background:#0b1120;"></div>
+
+  <!-- 顶部精简状态栏 -->
+  <header class="h-13 shrink-0 bg-panel border-b border-slate-200 px-3.5 py-2 flex items-center justify-between gap-3 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button
+        id="btn-toggle-sidebar"
+        type="button"
+        title="展开/收起课程目录"
+        class="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+        </svg>
+      </button>
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-brand-600 text-white font-mono font-bold text-sm flex items-center justify-center shadow-sm">
+          Py
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-semibold text-slate-800 truncate leading-tight">PyStep 零基础 Python 工作台</h1>
+          <p id="header-lesson-crumb" class="text-[11px] text-muted truncate">加载课程中...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中间：Python 真实引擎加载进度 / 就绪状态 -->
+    <div id="engine-status-pill" class="flex items-center gap-2 px-3 py-1 rounded-full bg-amberSoft-50 border border-amber-200 text-amber-800 text-xs font-medium">
+      <span id="engine-status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+      <span id="engine-status-text">正在初始化浏览器 Python 引擎...</span>
+      <div id="engine-progress-track" class="w-16 h-1.5 bg-amber-200/70 rounded-full overflow-hidden">
+        <div id="engine-progress-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 15%"></div>
+      </div>
+      <button
+        id="btn-retry-engine"
+        type="button"
+        class="hidden ml-1 px-2 py-0.5 rounded-full bg-white/90 hover:bg-white border border-current/30 text-[11px] font-semibold transition-colors cursor-pointer"
+        title="切换备用 CDN 镜像节点重新加载 Python 引擎"
+      >
+        ↻ 换源重试
+      </button>
+    </div>
+
+    <!-- 右侧：快捷操作 -->
+    <div class="flex items-center gap-2 shrink-0">
+      <a
+        href="./network.html"
+        class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2.5 py-1.5 rounded-lg transition-colors"
+        title="打开独立的《网络服务器与通信协议》交互图解专题页"
+      >
+        🌐 网络与协议专题
+      </a>
+      <button
+        id="btn-reset-progress"
+        type="button"
+        class="text-xs text-slate-500 hover:text-rose-600 px-2.5 py-1.5 rounded-md hover:bg-rose-50 transition-colors"
+        title="清空本地学习记录"
+      >
+        清空学习记录
+      </button>
+    </div>
+  </header>
+
+  <!-- 三栏 100vh 固定工作台主体 -->
+  <main class="flex-1 min-h-0 flex overflow-hidden">
+
+    <!-- 左栏：分层级课程目录 (256px，可折叠) -->
+    <aside
+      id="sidebar-panel"
+      class="w-[256px] shrink-0 bg-panel border-r border-slate-200 flex flex-col min-h-0 transition-all duration-200"
+    >
+      <!-- 总进度区 -->
+      <div class="p-3.5 border-b border-slate-200 bg-slate-50/70 shrink-0">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="font-semibold text-slate-700">学习总进度</span>
+          <span id="sidebar-progress-text" class="font-mono text-brand-600 font-semibold">0 / 114 节</span>
+        </div>
+        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div id="sidebar-progress-bar" class="h-full bg-brand-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="mt-2 flex items-center gap-3 text-[11px] text-slate-500">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>已通关</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>进行中</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-300"></span>未开始</span>
+        </div>
+      </div>
+
+      <!-- 自由练习（Playground）固定入口 -->
+      <div class="px-2.5 pt-2.5 pb-1.5 border-b border-slate-200/80 bg-white shrink-0">
+        <button
+          id="btn-open-playground"
+          type="button"
+          class="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-sky-50 hover:from-indigo-100 hover:to-sky-100 text-indigo-800 flex items-center justify-between gap-2 transition-all shadow-xs"
+          title="脱离题目限制自由写代码、单步跟踪与实验（自动保存）"
+        >
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs flex items-center justify-center shrink-0">🧪</span>
+            <span class="text-left min-w-0">
+              <span class="block text-xs font-bold leading-tight truncate">自由练习 (Playground)</span>
+              <span class="block text-[10px] text-indigo-600/80 leading-tight mt-0.5 truncate">自由实验 · 自动保存 · 4套模板</span>
+            </span>
+          </span>
+          <span id="playground-active-dot" class="hidden w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+        </button>
+      </div>
+
+      <!-- 目录树独立滚动区 -->
+      <nav id="sidebar-curriculum" class="flex-1 overflow-y-auto p-2.5 space-y-2 custom-scroll select-none"></nav>
+
+      <!-- 学习进度备份（导出/导入 JSON） -->
+      <div class="px-2.5 py-2 border-t border-slate-200 bg-slate-50/90 shrink-0">
+        <div class="text-[11px] font-semibold text-slate-600 mb-1.5 flex items-center justify-between">
+          <span>学习进度备份</span>
+          <span class="text-[10px] text-slate-400 font-normal">防清缓存丢失</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button
+            id="btn-export-progress"
+            type="button"
+            class="px-2 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700 transition-colors flex items-center justify-center gap-1"
+            title="将通关记录与草稿导出为 JSON 备份文件"
+          >
+            ⬇ 导出进度
+          </button>
+          <button
+            id="btn-import-progress"
+            type="button"
+            class="px-2 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700 transition-colors flex items-center justify-center gap-1"
+            title="从本地 JSON 备份文件恢复学习进度"
+          >
+            ⬆ 导入进度
+          </button>
+          <input id="input-import-progress" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+    </aside>
+
+    <!-- 中栏：教学与实操核心区 (上下可拖动分屏) -->
+    <section id="middle-workbench" class="flex-1 min-w-[380px] flex flex-col min-h-0 bg-surface border-r border-slate-200">
+
+      <!-- 中栏上半区：精简教学卡 -->
+      <div
+        id="lesson-pane"
+        class="bg-panel flex flex-col min-h-[180px] overflow-hidden"
+        style="height: 48%;"
+      >
+        <div id="lesson-panel-root" class="flex-1 overflow-y-auto p-4 custom-scroll select-text"></div>
+      </div>
+
+      <!-- 可拖动水平分隔条 -->
+      <div
+        id="split-resizer"
+        class="h-2 shrink-0 bg-slate-100 border-y border-slate-200 hover:bg-brand-100 cursor-row-resize flex items-center justify-center group transition-colors"
+        title="按住上下拖动调整讲解区与代码区高度"
+      >
+        <div class="w-10 h-1 rounded-full bg-slate-300 group-hover:bg-brand-500 transition-colors"></div>
+      </div>
+
+      <!-- 中栏下半区：交互式代码编辑器 -->
+      <div id="editor-pane" class="flex-1 min-h-[180px] flex flex-col bg-panel overflow-hidden">
+        <!-- 自由练习（Playground）专属顶部模板栏（仅 Playground 模式显示） -->
+        <div
+          id="playground-bar"
+          class="hidden px-3.5 py-2.5 bg-gradient-to-r from-indigo-50/95 via-sky-50/90 to-white border-b border-indigo-200 flex flex-col gap-2 shrink-0"
+        >
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-bold shrink-0">🧪 自由练习 Playground</span>
+              <span class="text-xs text-slate-600 truncate">脱离题目限制自由写代码、单步跟踪与文件/数据库实验</span>
+              <span id="playground-save-pill" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-medium shrink-0">已自动保存</span>
+            </div>
+            <button
+              id="btn-exit-playground"
+              type="button"
+              class="text-xs px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-medium transition-colors shrink-0"
+            >
+              ← 返回课程学习
+            </button>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] font-semibold text-indigo-900 mr-0.5">一键切换模板：</span>
+            <button type="button" data-playground-template="blank" class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100/70 text-slate-700 hover:text-indigo-900 border border-indigo-200/80 text-[11px] font-medium transition-colors">📄 空白画布</button>
+            <button type="button" data-playground-template="algo" class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100/70 text-slate-700 hover:text-indigo-900 border border-indigo-200/80 text-[11px] font-medium transition-colors">📊 算法与指针演示</button>
+            <button type="button" data-playground-template="sqlite" class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100/70 text-slate-700 hover:text-indigo-900 border border-indigo-200/80 text-[11px] font-medium transition-colors">🗄 SQLite 数据库实验</button>
+            <button type="button" data-playground-template="files" class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100/70 text-slate-700 hover:text-indigo-900 border border-indigo-200/80 text-[11px] font-medium transition-colors">📁 虚拟文件读写实验</button>
+          </div>
+        </div>
+
+        <!-- 编辑器顶部工具栏 -->
+        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button
+              id="btn-run-code"
+              type="button"
+              disabled
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition-colors"
+              title="运行当前代码 (Ctrl + Enter)"
+            >
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 3.7A1 1 0 0 0 4.8 4.55v10.9a1 1 0 0 0 1.5.85l9.4-5.45a1 1 0 0 0 0-1.7L6.3 3.7Z"/></svg>
+              运行代码
+            </button>
+
+            <button
+              id="btn-step-mode"
+              type="button"
+              disabled
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold transition-colors"
+              title="逐行执行并查看每一行带来的输出和变量变化"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 5.25v13.5"/></svg>
+              单步跟踪
+            </button>
+
+            <button
+              id="btn-stop-code"
+              type="button"
+              class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors"
+            >
+              ■ 停止
+            </button>
+
+            <button
+              id="btn-reset-code"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium transition-colors"
+              title="恢复当前步骤的初始代码"
+            >
+              ↺ 重置代码
+            </button>
+
+            <button
+              id="btn-hint-step"
+              type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amberSoft-50 hover:bg-amberSoft-100 text-amber-800 border border-amber-200 text-xs font-medium transition-colors"
+              title="点击一次显示一条渐进式线索"
+            >
+              💡 分步提示
+            </button>
+          </div>
+
+          <!-- 右侧：提交闯关按钮（仅在闯关 Tab 显示高亮） -->
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-400 hidden xl:inline">Ctrl+Enter 运行</span>
+            <button
+              id="btn-submit-challenge"
+              type="button"
+              disabled
+              class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-mint-600 hover:bg-mint-700 disabled:bg-slate-300 text-white text-xs font-semibold shadow-sm transition-colors"
+            >
+              ✓ 提交闯关判题
+            </button>
+          </div>
+        </div>
+
+        <!-- 单步回放控制条（进入单步跟踪后显示） -->
+        <div
+          id="trace-bar"
+          class="hidden px-3 py-2 bg-indigo-50/90 border-b border-indigo-200 flex items-center justify-between gap-2 text-xs shrink-0"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white font-semibold text-[11px] shrink-0">单步回放</span>
+            <span id="trace-step-label" class="font-mono font-semibold text-indigo-900 shrink-0">第 1 / 1 步</span>
+            <span id="trace-line-note" class="text-indigo-800 truncate">正在执行第 1 行</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-trace-prev" type="button" class="px-2 py-1 rounded bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100 disabled:opacity-40 font-medium">← 上一步</button>
+            <button id="btn-trace-next" type="button" class="px-2 py-1 rounded bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 font-medium">下一步 →</button>
+            <button id="btn-trace-exit" type="button" class="px-2 py-1 rounded text-slate-500 hover:text-slate-800 hover:bg-white">退出</button>
+          </div>
+        </div>
+
+        <!-- 提示浮条（点击“分步提示”时展开） -->
+        <div
+          id="editor-hint-drawer"
+          class="hidden px-3.5 py-2.5 bg-amberSoft-50 border-b border-amber-200 text-xs text-amber-950 shrink-0 max-h-[125px] overflow-y-auto custom-scroll select-text"
+        ></div>
+
+        <!-- CodeMirror 6 挂载容器 -->
+        <div id="code-editor-host" class="flex-1 min-h-[140px] overflow-hidden select-text cursor-text bg-white"></div>
+      </div>
+    </section>
+
+    <!-- 右栏：实时输出与可视化监视区 (32%–35%，独立滚动) -->
+    <aside class="w-[34%] min-w-[320px] max-w-[460px] shrink-0 bg-surface flex flex-col min-h-0 overflow-y-auto p-3 gap-3 custom-scroll select-text">
+      <!-- 1. 运行结果终端 (Console) -->
+      <section class="bg-panel rounded-xl border border-slate-200 shadow-xs flex flex-col overflow-hidden shrink-0">
+        <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <h2 class="text-xs font-semibold text-slate-700">运行结果终端 (Console)</h2>
+          </div>
+          <button id="btn-clear-console" type="button" class="text-[11px] text-slate-400 hover:text-slate-600">清空</button>
+        </div>
+        <div id="console-panel-root" class="p-3 min-h-[135px] max-h-[300px] overflow-y-auto custom-scroll"></div>
+      </section>
+
+      <!-- 2. 变量与执行状态监视器 (Visual Inspector) -->
+      <section class="bg-panel rounded-xl border border-slate-200 shadow-xs flex flex-col overflow-hidden shrink-0">
+        <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <h2 class="text-xs font-semibold text-slate-700">变量与执行状态监视器</h2>
+          </div>
+          <span id="inspector-badge" class="text-[11px] text-slate-400 font-mono">0 个变量</span>
+        </div>
+        <div id="inspector-panel-root" class="p-3 min-h-[110px] max-h-[260px] overflow-y-auto custom-scroll"></div>
+      </section>
+
+      <!-- 3. 虚拟文件沙盒 (Files) -->
+      <section class="bg-panel rounded-xl border border-slate-200 shadow-xs flex flex-col overflow-hidden shrink-0">
+        <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-teal-500 shrink-0"></span>
+            <h2 class="text-xs font-semibold text-slate-700 truncate">虚拟文件沙盒 (Files)</h2>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="files-badge" class="text-[11px] text-slate-400 font-mono">0 个文件</span>
+            <button
+              id="btn-reset-files"
+              type="button"
+              class="text-[11px] text-teal-700 hover:text-teal-900 hover:underline font-medium"
+              title="清理临时文件并重新写入本节预置文件"
+            >
+              ↺ 重置预置文件
+            </button>
+          </div>
+        </div>
+        <div id="files-panel-root" class="p-3"></div>
+      </section>
+
+      <!-- 4. 举一反三判题反馈区 -->
+      <section id="judge-section" class="bg-panel rounded-xl border border-slate-200 shadow-xs flex flex-col overflow-hidden shrink-0">
+        <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <h2 class="text-xs font-semibold text-slate-700">举一反三判题反馈</h2>
+          </div>
+          <span id="judge-status-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">等待提交</span>
+        </div>
+        <div id="judge-panel-root" class="p-3 min-h-[110px]"></div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

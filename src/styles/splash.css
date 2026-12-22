@@ -1,0 +1,694 @@
+/* ==========================================================================
+   PyStep Lab · 高质感启动加载屏（真实玻璃拟态 Python 大字 + 动态矢量蟒蛇）
+   纯 CSS + SVG 零图片依赖，支持 prefers-reduced-motion 与丝滑退场卸载
+   ========================================================================== */
+
+.pystep-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  user-select: none;
+  pointer-events: auto;
+  background: radial-gradient(120% 95% at 50% 0%, #142038 0%, #0b1120 56%, #070b14 100%);
+  color: #f8fafc;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1),
+              transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+/* 极淡细密点阵 + 微弱代码网格纹理（约 5% 透明度） */
+.pystep-splash::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(rgba(226, 232, 240, 0.14) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse 78% 72% at 50% 48%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 48%, #000 35%, transparent 100%);
+}
+
+/* 退场动效：遮罩柔和向上消散，玻璃大字轻微放大淡出 */
+.pystep-splash.is-exiting {
+  opacity: 0;
+  transform: translate3d(0, -18px, 0);
+  pointer-events: none;
+}
+
+.pystep-splash.is-exiting .pystep-splash-stage {
+  transform: scale(1.045);
+  opacity: 0;
+}
+
+/* 背景呼吸漂移光斑层（提供真实玻璃透射背光） */
+.pystep-splash-orbs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.pystep-orb {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+}
+
+.pystep-orb--blue {
+  width: min(460px, 68vw);
+  height: min(460px, 68vw);
+  top: 50%;
+  left: 50%;
+  margin-left: -340px;
+  margin-top: -270px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.52) 0%, rgba(55, 118, 171, 0.34) 45%, transparent 72%);
+  filter: blur(100px);
+  animation: pystepOrbDriftBlue 9.5s ease-in-out infinite alternate;
+}
+
+.pystep-orb--gold {
+  width: min(440px, 64vw);
+  height: min(440px, 64vw);
+  top: 50%;
+  left: 50%;
+  margin-left: -40px;
+  margin-top: -155px;
+  background: radial-gradient(circle, rgba(255, 212, 59, 0.42) 0%, rgba(245, 158, 11, 0.24) 48%, transparent 72%);
+  filter: blur(110px);
+  animation: pystepOrbDriftGold 11s ease-in-out infinite alternate;
+}
+
+.pystep-orb--cyan {
+  width: min(320px, 48vw);
+  height: min(320px, 48vw);
+  top: 50%;
+  left: 50%;
+  margin-left: -160px;
+  margin-top: -120px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.24) 0%, transparent 70%);
+  filter: blur(95px);
+  animation: pystepOrbBreath 7s ease-in-out infinite alternate;
+}
+
+@keyframes pystepOrbDriftBlue {
+  0% {
+    transform: translate3d(-18px, -10px, 0) scale(0.96);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(26px, 18px, 0) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes pystepOrbDriftGold {
+  0% {
+    transform: translate3d(22px, 14px, 0) scale(1.05);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(-24px, -16px, 0) scale(0.94);
+    opacity: 0.96;
+  }
+}
+
+@keyframes pystepOrbBreath {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.12);
+    opacity: 0.85;
+  }
+}
+
+/* 中央视觉舞台 */
+.pystep-splash-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 680px;
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 460ms ease;
+  will-change: transform, opacity;
+}
+
+/* 磨砂玻璃主铭牌（真实折射边框 + 柔和内阴影） */
+.pystep-glass-plaque {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(24px, 4.2vw, 40px) clamp(34px, 6.5vw, 72px) clamp(22px, 3.6vw, 34px);
+  border-radius: 28px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.085) 0%,
+    rgba(255, 255, 255, 0.032) 52%,
+    rgba(56, 189, 248, 0.055) 100%
+  );
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.45),
+    inset 0 18px 40px rgba(255, 255, 255, 0.03),
+    0 28px 75px rgba(2, 6, 23, 0.56);
+}
+
+/* 1px 渐变亮白切面高光描边 */
+.pystep-glass-plaque::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(186, 230, 253, 0.18) 38%,
+    rgba(255, 255, 255, 0.06) 65%,
+    rgba(253, 224, 71, 0.28) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* 核心视觉一：居中玻璃化 Python 大字 */
+.pystep-glass-word {
+  position: relative;
+  display: inline-block;
+  font-family: "Inter", "SF Pro Display", "Segoe UI", "PingFang SC", system-ui, sans-serif;
+  font-size: clamp(4rem, 11vw, 8.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  margin-top: -0.04em;
+  margin-bottom: -0.18em;
+}
+
+.pystep-word-base {
+  display: block;
+  padding: 0.04em 0.06em 0.24em;
+  background: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(224, 242, 254, 0.78) 44%,
+    rgba(255, 255, 255, 0.46) 76%,
+    rgba(254, 240, 138, 0.56) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.35px rgba(255, 255, 255, 0.46);
+  filter:
+    drop-shadow(0 10px 26px rgba(56, 189, 248, 0.22))
+    drop-shadow(0 2px 6px rgba(2, 6, 23, 0.45));
+}
+
+/* 斜向玻璃扫光动效（每 2.3s 从左下向右上轻盈掠过） */
+.pystep-word-shimmer {
+  position: absolute;
+  inset: 0;
+  padding: 0.04em 0.06em 0.24em;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    transparent 26%,
+    rgba(255, 255, 255, 0.08) 42%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(186, 230, 253, 0.45) 55%,
+    transparent 68%
+  );
+  background-size: 260% 100%;
+  background-position: 135% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: pystepSpecularShimmer 2.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes pystepSpecularShimmer {
+  0% {
+    background-position: 135% 0;
+  }
+  58%, 100% {
+    background-position: -125% 0;
+  }
+}
+
+/* 极简浅灰副标题 */
+.pystep-splash-subtitle {
+  margin-top: 12px;
+  font-size: clamp(0.78rem, 1.3vw, 0.92rem);
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
+  color: rgba(203, 213, 225, 0.72);
+  text-align: center;
+}
+
+/* 核心视觉二：底部流光玻璃小球与进度光轨容器 */
+.pystep-loader-wrap {
+  margin-top: clamp(28px, 4.8vh, 44px);
+  width: min(340px, 84vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pystep-track-shell {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+}
+
+/* 底层极细玻璃凹槽轨道 */
+.pystep-track-groove {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.55);
+  overflow: visible;
+}
+
+/* 小球划过点亮的蓝黄渐变进度光轨 */
+.pystep-track-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #3b82f6 0%, #38bdf8 55%, #facc15 100%);
+  box-shadow:
+    0 0 12px rgba(56, 189, 248, 0.6),
+    0 0 20px rgba(250, 204, 21, 0.3);
+  will-change: width;
+}
+
+/* 流光玻璃小球（跟随进度前沿 60fps 丝滑滑动） */
+.pystep-loader-ball {
+  position: absolute;
+  top: 50%;
+  left: 6%;
+  width: 15px;
+  height: 15px;
+  margin-left: -7.5px;
+  margin-top: -7.5px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 34% 30%,
+    #ffffff 0%,
+    #e0f2fe 28%,
+    #38bdf8 62%,
+    #facc15 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.9),
+    0 0 12px rgba(56, 189, 248, 0.85),
+    0 0 24px rgba(250, 204, 21, 0.55);
+  will-change: left, transform;
+  animation: pystepBallPulse 1.8s ease-in-out infinite alternate;
+}
+
+/* 小球外圈柔和扩散光环 */
+.pystep-loader-ball::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.36) 0%,
+    rgba(250, 204, 21, 0.16) 55%,
+    transparent 75%
+  );
+  animation: pystepBallHalo 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes pystepBallPulse {
+  0% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes pystepBallHalo {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.28);
+    opacity: 1;
+  }
+}
+
+/* 实时等宽状态文案 */
+.pystep-splash-status {
+  margin-top: 10px;
+  font-family: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: rgba(203, 213, 225, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 20px;
+  text-align: center;
+}
+
+.pystep-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #38bdf8, #facc15);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+  flex-shrink: 0;
+}
+
+.pystep-status-pct {
+  color: #fde047;
+  font-weight: 600;
+  min-width: 36px;
+  text-align: right;
+}
+
+/* 100% 就绪后渐变出现的玻璃态「开始使用」按钮（与 Python 玻璃大字同源材质） */
+.pystep-enter-wrap {
+  margin-top: 22px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.pystep-enter-wrap.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+
+.pystep-enter-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px 38px;
+  border: none;
+  border-radius: 9999px;
+  cursor: pointer;
+  overflow: hidden;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.04) 52%,
+    rgba(56, 189, 248, 0.09) 100%
+  );
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.36),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.45),
+    0 14px 36px rgba(2, 6, 23, 0.48),
+    0 0 24px rgba(56, 189, 248, 0.18);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    background 220ms ease;
+}
+
+/* 同款 1px 蓝白金渐变玻璃切面描边 */
+.pystep-enter-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(186, 230, 253, 0.3) 42%,
+    rgba(255, 255, 255, 0.1) 66%,
+    rgba(253, 224, 71, 0.42) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* 同款斜向玻璃扫光带 */
+.pystep-enter-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 72%
+  );
+  transform: translateX(-130%);
+  animation: pystepBtnShimmer 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes pystepBtnShimmer {
+  0% {
+    transform: translateX(-130%);
+  }
+  52%, 100% {
+    transform: translateX(130%);
+  }
+}
+
+.pystep-enter-btn:hover {
+  transform: translateY(-2px) scale(1.025);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.4),
+    0 18px 42px rgba(2, 6, 23, 0.55),
+    0 0 32px rgba(56, 189, 248, 0.34),
+    0 0 18px rgba(250, 204, 21, 0.2);
+}
+
+.pystep-enter-btn:active {
+  transform: translateY(0) scale(0.99);
+}
+
+/* 与 Python 大字完全一致的玻璃字体质感 */
+.pystep-enter-label {
+  position: relative;
+  font-family: "Inter", "SF Pro Display", "Segoe UI", "PingFang SC", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  background: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(224, 242, 254, 0.78) 46%,
+    rgba(255, 255, 255, 0.42) 82%,
+    rgba(254, 240, 138, 0.62) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.45px rgba(255, 255, 255, 0.46);
+  filter: drop-shadow(0 2px 8px rgba(56, 189, 248, 0.3));
+}
+
+.pystep-enter-arrow {
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(224, 242, 254, 0.88);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease;
+}
+
+.pystep-enter-btn:hover .pystep-enter-arrow {
+  transform: translateX(3px);
+  color: #fde047;
+}
+
+/* 弱网兜底操作区（8s 后或错误时淡入） */
+.pystep-splash-actions {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 34px;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 320ms ease, transform 320ms ease;
+}
+
+.pystep-splash-actions.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.pystep-splash-btn {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(226, 232, 240, 0.9);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+.pystep-splash-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.34);
+  transform: translateY(-1px);
+}
+
+.pystep-splash-btn--primary {
+  color: #fef9c3;
+  border-color: rgba(250, 204, 21, 0.38);
+  background: rgba(250, 204, 21, 0.12);
+}
+
+.pystep-splash-btn--primary:hover {
+  background: rgba(250, 204, 21, 0.22);
+  border-color: rgba(250, 204, 21, 0.58);
+}
+
+/* 预览模式角标（?splash=preview） */
+.pystep-preview-pill {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 11px;
+  color: rgba(226, 232, 240, 0.88);
+}
+
+/* ==========================================================================
+   工作台入场过渡动效（点击「开始使用」后与启动屏交叉淡入、三栏微错峰上浮浮现）
+   ========================================================================== */
+
+body.splash-active > header,
+body.splash-active > main > aside,
+body.splash-active > main > section {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.986);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+body.workbench-entering > header,
+body.workbench-entering > main > aside,
+body.workbench-entering > main > section {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0);
+  will-change: opacity, transform, filter;
+  transition:
+    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.workbench-entering > header {
+  transition-delay: 60ms;
+}
+
+body.workbench-entering > main > #sidebar-panel {
+  transition-delay: 110ms;
+}
+
+body.workbench-entering > main > #middle-workbench {
+  transition-delay: 170ms;
+}
+
+body.workbench-entering > main > aside:last-of-type {
+  transition-delay: 230ms;
+}
+
+/* 系统减少动态效果偏好支持 */
+@media (prefers-reduced-motion: reduce) {
+  body.splash-active > header,
+  body.splash-active > main > aside,
+  body.splash-active > main > section {
+    transform: none;
+    filter: none;
+  }
+
+  body.workbench-entering > header,
+  body.workbench-entering > main > aside,
+  body.workbench-entering > main > section {
+    transition: opacity 200ms ease;
+    transition-delay: 0ms;
+  }
+  .pystep-orb--blue,
+  .pystep-orb--gold,
+  .pystep-orb--cyan {
+    animation-duration: 24s;
+  }
+
+  .pystep-word-shimmer {
+    animation-duration: 6.5s;
+  }
+
+  .pystep-loader-ball,
+  .pystep-loader-ball::after,
+  .pystep-enter-btn::after {
+    animation: none;
+  }
+}
