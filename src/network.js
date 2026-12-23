@@ -47,7 +47,9 @@ function pseudoCipher(plain) {
 const state = {
   mastered: loadMastered(),
   view: 'home', // 'home' | 'chapter'
+  activeAct: CHAPTERS[0].group,
   activeChapterId: CHAPTERS[0].id,
+  chapterStages: {}, // { chId: 'concept' | 'lab' | 'deep' | 'all' }
   searchQuery: '',
   toastTimer: null,
   // Lab 1: URL & 6 跳链路
@@ -143,7 +145,7 @@ function updateUrlLab() {
       )
       .join('');
   } catch {
-    host.innerHTML = `<div class="net-info-card" style="grid-column:1/-1;border-color:#fda4af;background:var(--rose-50);color:#9f1239;">请输入完整的 URL（以 <code>http://</code> 或 <code>https://</code> 开头）才能正确解析。</div>`;
+    host.innerHTML = `<div class="net-info-card" style="grid-column:1/-1;border-color:rgba(251,113,133,0.4);background:var(--rose-50);color:#fecdd3;">请输入完整的 URL（以 <code>http://</code> 或 <code>https://</code> 开头）才能正确解析。</div>`;
   }
 }
 
@@ -354,7 +356,7 @@ function updateIoLab() {
   const epollCpuPct = Math.min(68, Math.max(4, Math.round(4 + (n / 20000) * 34)));
 
   grid.innerHTML = `
-    <div class="io-card" style="border-color:${bioCrashed ? 'var(--rose-600)' : 'var(--border)'};background:${bioCrashed ? 'var(--rose-50)' : '#fff'};">
+    <div class="io-card" style="border-color:${bioCrashed ? 'rgba(251,113,133,0.45)' : 'rgba(255,255,255,0.09)'};background:${bioCrashed ? 'var(--rose-50)' : 'var(--glass-tint)'};">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong style="font-size:14px;">🧵 传统多线程阻塞 (BIO)</strong>
         <span class="badge badge--${bioCrashed ? 'rose' : 'amber'}">${bioCrashed ? '💥 OOM / 线程雪崩' : '勉强运行'}</span>
@@ -362,15 +364,15 @@ function updateIoLab() {
       <div style="font-size:12px;color:var(--ink-2);margin-top:4px;">需要开启线程数：<strong>${n.toLocaleString()}</strong> 条</div>
       <div class="io-meter-wrap">
         <div class="io-meter-head"><span>线程栈内存占用（约 1MB/线程）</span><strong>${bioRamMb >= 1024 ? `${(bioRamMb / 1024).toFixed(1)} GB` : `${bioRamMb} MB`}</strong></div>
-        <div class="io-meter-track"><div class="io-meter-bar" style="width:${Math.min(100, Math.round((bioRamMb / 4096) * 100))}%;background:${bioCrashed ? '#e11d48' : '#f59e0b'};"></div></div>
+        <div class="io-meter-track"><div class="io-meter-bar" style="width:${Math.min(100, Math.round((bioRamMb / 4096) * 100))}%;background:${bioCrashed ? '#fb7185' : '#fbbf24'};"></div></div>
       </div>
       <div class="io-meter-wrap">
         <div class="io-meter-head"><span>CPU 线程切换内耗</span><strong>${bioCpuPct}%</strong></div>
-        <div class="io-meter-track"><div class="io-meter-bar" style="width:${bioCpuPct}%;background:${bioCrashed ? '#e11d48' : '#f59e0b'};"></div></div>
+        <div class="io-meter-track"><div class="io-meter-bar" style="width:${bioCpuPct}%;background:${bioCrashed ? '#fb7185' : '#fbbf24'};"></div></div>
       </div>
     </div>
 
-    <div class="io-card" style="border-color:var(--emerald-600);background:var(--emerald-50);">
+    <div class="io-card" style="border-color:rgba(52,211,153,0.38);background:var(--emerald-50);">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong style="font-size:14px;">⚡ epoll 事件循环（Nginx / Node / asyncio）</strong>
         <span class="badge badge--emerald">游刃有余</span>
@@ -378,11 +380,11 @@ function updateIoLab() {
       <div style="font-size:12px;color:var(--ink-2);margin-top:4px;">仅需核心 Worker 线程：<strong>4</strong> 条（固定不涨！）</div>
       <div class="io-meter-wrap">
         <div class="io-meter-head"><span>连接内存占用（约 4KB/连接）</span><strong>${epollRamMb} MB</strong></div>
-        <div class="io-meter-track"><div class="io-meter-bar" style="width:${Math.min(100, Math.round((epollRamMb / 4096) * 100) + 3)}%;background:#059669;"></div></div>
+        <div class="io-meter-track"><div class="io-meter-bar" style="width:${Math.min(100, Math.round((epollRamMb / 4096) * 100) + 3)}%;background:#34d399;"></div></div>
       </div>
       <div class="io-meter-wrap">
         <div class="io-meter-head"><span>CPU 实际负载（仅处理活跃亮灯连接）</span><strong>${epollCpuPct}%</strong></div>
-        <div class="io-meter-track"><div class="io-meter-bar" style="width:${epollCpuPct}%;background:#059669;"></div></div>
+        <div class="io-meter-track"><div class="io-meter-bar" style="width:${epollCpuPct}%;background:#34d399;"></div></div>
       </div>
     </div>
   `;
@@ -987,22 +989,41 @@ function renderReaderBar() {
 
   bar.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      <button type="button" class="net-btn net-btn--primary" data-go-home="1">← 返回目录与链条 <kbd style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.28);box-shadow:none;margin-left:4px;">Esc</kbd></button>
-      <span style="font-size:12px;color:var(--ink-3);font-family:var(--font-mono);font-variant-numeric:tabular-nums;">
-        CH ${cur.num} / ${CHAPTERS.length} · ${escapeHtml(cur.group)}
-      </span>
+      <a href="#" data-go-home="1" style="color:var(--ink-2);font-weight:650;">目录总览</a>
+      <span style="color:var(--ink-4);">/</span>
+      <span style="font-family:var(--font-mono);color:var(--ink-3);font-variant-numeric:tabular-nums;">CH ${cur.num} of ${CHAPTERS.length}</span>
     </div>
-    <div style="display:flex;align-items:center;gap:6px;">
-      ${prevCh ? `<a href="#${prevCh.id}" class="net-btn"><kbd>←</kbd> ${prevCh.num} ${escapeHtml(prevCh.short)}</a>` : '<button type="button" class="net-btn" disabled>← 已是首章</button>'}
-      ${nextCh ? `<a href="#${nextCh.id}" class="net-btn">${nextCh.num} ${escapeHtml(nextCh.short)} <kbd>→</kbd></a>` : '<button type="button" class="net-btn" disabled>已是末章 →</button>'}
+    <div style="display:flex;align-items:center;gap:16px;">
+      ${prevCh ? `<a href="#${prevCh.id}" class="net-btn-link">← ${prevCh.num} ${escapeHtml(prevCh.short)}</a>` : '<span style="color:var(--ink-4);font-size:12.5px;">首章</span>'}
+      ${nextCh ? `<a href="#${nextCh.id}" class="net-btn-link">${nextCh.num} ${escapeHtml(nextCh.short)} →</a>` : '<span style="color:var(--ink-4);font-size:12.5px;">末章</span>'}
     </div>
   `;
+}
+
+function setChapterStage(chId, stage, { scrollTop = true } = {}) {
+  const art = document.getElementById(chId);
+  if (!art) return;
+  const valid = new Set(['concept', 'lab', 'deep', 'all']);
+  const nextStage = valid.has(stage) ? stage : 'concept';
+  state.chapterStages[chId] = nextStage;
+  art.setAttribute('data-active-stage', nextStage);
+
+  const nav = art.querySelector(`[data-stage-nav="${chId}"]`);
+  if (nav) {
+    nav.querySelectorAll('[data-set-stage]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-set-stage') === nextStage);
+    });
+  }
+  if (scrollTop) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  requestAnimationFrame(updateScrollBar);
 }
 
 function renderHomeOverview() {
   const homeEl = document.getElementById('net-home-view');
   if (homeEl) {
-    homeEl.innerHTML = buildHomeOverviewHtml(state.mastered, state.searchQuery);
+    homeEl.innerHTML = buildHomeOverviewHtml(state.mastered, state.searchQuery, state.activeAct);
   }
 }
 
@@ -1045,11 +1066,13 @@ function openHome(syncHash = true) {
   applyViewState({ syncHash });
 }
 
-function openChapter(chId, { scrollTargetId = null, syncHash = true } = {}) {
+function openChapter(chId, { scrollTargetId = null, syncHash = true, stage = null } = {}) {
   if (!CHAPTER_ID_SET.has(chId)) return;
   if (state.activeChapterId !== chId) stopAllLabTimers();
   state.view = 'chapter';
   state.activeChapterId = chId;
+  const desiredStage = stage || state.chapterStages[chId] || 'concept';
+  setChapterStage(chId, desiredStage, { scrollTop: false });
   applyViewState({ scrollTargetId, syncHash });
 }
 
@@ -1058,7 +1081,7 @@ function syncFromLocationHash() {
   if (CHAPTER_ID_SET.has(rawHash)) {
     openChapter(rawHash, { syncHash: false });
   } else if (rawHash === 'lab-quiz') {
-    openChapter('ch-debug', { scrollTargetId: 'lab-quiz', syncHash: false });
+    openChapter('ch-debug', { scrollTargetId: 'lab-quiz', syncHash: false, stage: 'lab' });
   } else {
     openHome(false);
   }
@@ -1108,13 +1131,41 @@ function renderTocAndProgress() {
 function setupScrollProgress() {
   window.addEventListener('scroll', updateScrollBar, { passive: true });
   updateScrollBar();
+
+  // 极轻微液态玻璃光泽随指针流动（低发光，仅作用于核心玻璃透镜）
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      const target = e.target?.closest?.('.net-chain-map, .net-lab, .net-analogy, .net-takeaway');
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      target.style.setProperty('--mx', `${Math.round(e.clientX - rect.left)}px`);
+      target.style.setProperty('--my', `${Math.round(e.clientY - rect.top)}px`);
+    },
+    { passive: true }
+  );
 }
 
 // ===== 统一绑定全部交互事件 =====
 
 function bindAllEvents() {
-  // 全局委托：返回首页 / 清除搜索 / 复制代码 / 章节切换
+  // 全局委托：返回首页 / 篇章筛选 / 章节阶段切换 / 清除搜索 / 复制代码 / 章节切换
   document.addEventListener('click', (e) => {
+    const actBtn = e.target.closest('[data-act-tab]');
+    if (actBtn) {
+      e.preventDefault();
+      state.activeAct = actBtn.getAttribute('data-act-tab') || 'all';
+      renderHomeOverview();
+      return;
+    }
+    const stageBtn = e.target.closest('[data-set-stage]');
+    if (stageBtn) {
+      e.preventDefault();
+      const chId = stageBtn.getAttribute('data-ch-id') || state.activeChapterId;
+      const st = stageBtn.getAttribute('data-set-stage');
+      setChapterStage(chId, st, { scrollTop: true });
+      return;
+    }
     const clearBtn = e.target.closest('[data-clear-search]');
     if (clearBtn) {
       e.preventDefault();
@@ -1187,7 +1238,7 @@ function bindAllEvents() {
     const quizShortcut = e.target.closest('[data-open-quiz]');
     if (quizShortcut) {
       e.preventDefault();
-      openChapter('ch-debug', { scrollTargetId: 'lab-quiz', syncHash: true });
+      openChapter('ch-debug', { scrollTargetId: 'lab-quiz', syncHash: true, stage: 'lab' });
       return;
     }
     const chLink = e.target.closest('a[href^="#ch-"], [data-open-chapter]');
@@ -1209,8 +1260,13 @@ function bindAllEvents() {
 
   // 全局专业键盘控制：/ 或 Ctrl+K 聚焦检索，Esc 返回首页/清检索，←/→ 切章，M 打卡
   document.addEventListener('keydown', (e) => {
-    const tag = (document.activeElement?.tagName || '').toLowerCase();
-    const isTyping = tag === 'input' || tag === 'textarea' || document.activeElement?.isContentEditable;
+    const activeEl = document.activeElement;
+    const tag = (activeEl?.tagName || '').toLowerCase();
+    const inputType = tag === 'input' ? (activeEl.getAttribute('type') || 'text').toLowerCase() : '';
+    const isTyping =
+      tag === 'textarea' ||
+      activeEl?.isContentEditable ||
+      (tag === 'input' && !['checkbox', 'radio', 'range', 'button'].includes(inputType));
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -1267,6 +1323,12 @@ function bindAllEvents() {
       } else if (e.key.toLowerCase() === 'm') {
         e.preventDefault();
         toggleChapterMastery(state.activeChapterId);
+      } else if (e.key === '1' || e.key === '2' || e.key === '3') {
+        e.preventDefault();
+        const map = { '1': 'concept', '2': 'lab', '3': 'deep' };
+        const names = { '1': '① 核心直觉', '2': '② 动手实验', '3': '③ 速查与延伸' };
+        setChapterStage(state.activeChapterId, map[e.key], { scrollTop: true });
+        showToast(`已切换至 ${names[e.key]}`);
       }
     }
   });

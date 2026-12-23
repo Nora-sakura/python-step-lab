@@ -15,7 +15,7 @@ export class PythonRunner {
     this.activeMirror = '';
     this.mirrorOffset = 0;
     this.initAttempt = 0;
-    this.maxAutoRetries = 3;
+    this.maxAutoRetries = 4;
     this.initWatchdogTimer = null;
     this.loadedPackages = new Set();
     this.reqId = 0;
@@ -36,7 +36,7 @@ export class PythonRunner {
 
     if (this.initAttempt < this.maxAutoRetries) {
       this.initAttempt += 1;
-      this.mirrorOffset = (this.mirrorOffset + 1) % 4;
+      this.mirrorOffset = (this.mirrorOffset + 1) % 5;
       const tip = isTimeout
         ? `当前镜像响应超时，自动切换第 ${this.initAttempt + 1} 个备用节点重试...`
         : `引擎初始化受阻，正在切换备用节点重试 (${this.initAttempt}/${this.maxAutoRetries})...`;
@@ -55,14 +55,14 @@ export class PythonRunner {
     }
     this.isReady = false;
     this.loadedPackages.clear();
-    this.worker = new Worker(new URL('./pyodideWorker.js?v=2', import.meta.url));
+    this.worker = new Worker(new URL('./pyodideWorker.js?v=4', import.meta.url));
 
-    // 主线程硬性 30 秒看门狗：即便 Worker 内部意外卡死也会被强行销毁并切源重连
+    // 主线程硬性 55 秒看门狗：兼顾弱网首次下载 10MB WASM，同时防 Worker 死锁
     this.initWatchdogTimer = setTimeout(() => {
       if (!this.isReady) {
-        this._handleInitFailure('Python 引擎启动超过 30 秒无响应', true);
+        this._handleInitFailure('Python 引擎启动超过 55 秒无响应', true);
       }
-    }, 30000);
+    }, 55000);
 
     this.worker.onmessage = (event) => {
       const data = event.data || {};
@@ -148,7 +148,7 @@ export class PythonRunner {
     }
     this.pending.clear();
     this.initAttempt = 0;
-    this.mirrorOffset = (this.mirrorOffset + 1) % 4;
+    this.mirrorOffset = (this.mirrorOffset + 1) % 5;
     this.onProgress(12, '正在切换备用镜像节点重新启动 Python 引擎...');
     this._spawnWorker();
   }

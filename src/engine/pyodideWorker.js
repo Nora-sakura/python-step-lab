@@ -1,10 +1,20 @@
 /* global importScripts, loadPyodide */
 
+const SELF_HOSTED_PYODIDE_URL =
+  typeof self !== 'undefined' && self.location && self.location.href
+    ? new URL('../../pyodide-cdn/', self.location.href).href
+    : '/pyodide-cdn/';
+
+const EXTERNAL_MIRRORS = [
+  { name: 'Fastly 镜像', url: 'https://fastly.jsdelivr.net/pyodide/v0.26.4/full/' },
+  { name: 'unpkg 独立镜像', url: 'https://unpkg.com/pyodide@0.26.4/' },
+  { name: 'jsDelivr 主镜像', url: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/' },
+  { name: 'Gcore 镜像', url: 'https://gcore.jsdelivr.net/pyodide/v0.26.4/full/' },
+];
+
 const PYODIDE_MIRRORS = [
-  { name: 'Fastly 节点', url: 'https://fastly.jsdelivr.net/pyodide/v0.26.4/full/' },
-  { name: 'jsDelivr 主节点', url: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/' },
-  { name: 'Gcore 节点', url: 'https://gcore.jsdelivr.net/pyodide/v0.26.4/full/' },
-  { name: 'Cloudflare 节点', url: 'https://testingcf.jsdelivr.net/pyodide/v0.26.4/full/' },
+  { name: '本站自托管节点', url: SELF_HOSTED_PYODIDE_URL },
+  ...EXTERNAL_MIRRORS,
 ];
 
 let pyodide = null;
@@ -47,18 +57,47 @@ async function fetchTextWithTimeout(url, ms) {
   }
 }
 
+async function loadScriptFromText(scriptText, fallbackUrl) {
+  if (typeof self.loadPyodide === 'function') return;
+  try {
+    const blob = new Blob([scriptText], { type: 'application/javascript' });
+    const blobUrl = URL.createObjectURL(blob);
+    try {
+      importScripts(blobUrl);
+    } finally {
+      URL.revokeObjectURL(blobUrl);
+    }
+  } catch {
+    importScripts(fallbackUrl);
+  }
+}
+
 async function raceLoadPyodideScript(mirrorOffset = 0) {
   const ordered = PYODIDE_MIRRORS.map(
     (_, idx) => PYODIDE_MIRRORS[(idx + mirrorOffset) % PYODIDE_MIRRORS.length]
   );
 
-  // 若指定了重试偏移（mirrorOffset > 0），优先直连目标备用节点，其余并发兜底
-  const candidates = mirrorOffset > 0 ? [ordered[0]] : ordered;
+  // 首次启动始终优先直连「本站自托管节点」（同源静态资源，免外部 CDN 阻塞）
+  if (mirrorOffset === 0) {
+    const primary = PYODIDE_MIRRORS[0];
+    try {
+      const scriptText = await fetchTextWithTimeout(primary.url + 'pyodide.js', 10000);
+      if (scriptText && scriptText.includes('loadPyodide')) {
+        await loadScriptFromText(scriptText, primary.url + 'pyodide.js');
+        return primary;
+      }
+    } catch {
+      // 自托管节点不可用时自动降级到多 CDN 竞速
+    }
+  }
+
+  // 若指定了重试偏移（mirrorOffset > 0），优先直连目标备用节点
+  const candidates = mirrorOffset > 0 ? [ordered[0]] : ordered.slice(1);
   const controllers = candidates.map(() => new AbortController());
 
   const tasks = candidates.map((mirror, idx) =>
     (async () => {
-      const timer = setTimeout(() => controllers[idx].abort(), 8000);
+      const timer = setTimeout(() => controllers[idx].abort(), 10000);
       try {
         const resp = await fetch(mirror.url + 'pyodide.js', {
           signal: controllers[idx].signal,
@@ -66,7 +105,9 @@ async function raceLoadPyodideScript(mirrorOffset = 0) {
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const scriptText = await resp.text();
-        // 取消其他慢速竞速请求
+        if (!scriptText || !scriptText.includes('loadPyodide')) {
+          throw new Error('无效的 pyodide.js 响应');
+        }
         controllers.forEach((ctrl, j) => {
           if (j !== idx) {
             try { ctrl.abort(); } catch { /* ignore */ }
@@ -81,40 +122,20 @@ async function raceLoadPyodideScript(mirrorOffset = 0) {
 
   try {
     const winner = await Promise.any(tasks);
-    if (typeof self.loadPyodide !== 'function') {
-      try {
-        const blob = new Blob([winner.scriptText], { type: 'application/javascript' });
-        const blobUrl = URL.createObjectURL(blob);
-        try {
-          importScripts(blobUrl);
-        } finally {
-          URL.revokeObjectURL(blobUrl);
-        }
-      } catch {
-        importScripts(winner.mirror.url + 'pyodide.js');
-      }
-    }
+    await loadScriptFromText(winner.scriptText, winner.mirror.url + 'pyodide.js');
     return winner.mirror;
   } catch {
-    // 若并发竞速全部失败，按序尝试兜底节点
     for (const mirror of ordered) {
       try {
-        const text = await fetchTextWithTimeout(mirror.url + 'pyodide.js', 7000);
-        if (typeof self.loadPyodide !== 'function') {
-          const blob = new Blob([text], { type: 'application/javascript' });
-          const blobUrl = URL.createObjectURL(blob);
-          try {
-            importScripts(blobUrl);
-          } finally {
-            URL.revokeObjectURL(blobUrl);
-          }
-        }
+        const text = await fetchTextWithTimeout(mirror.url + 'pyodide.js', 9000);
+        if (!text || !text.includes('loadPyodide')) continue;
+        await loadScriptFromText(text, mirror.url + 'pyodide.js');
         return mirror;
       } catch {
         // 继续尝试下一个节点
       }
     }
-    const err = new Error('所有 CDN 镜像节点均无法下载 pyodide.js，请检查网络连接');
+    const err = new Error('所有镜像节点均无法下载 pyodide.js，请检查网络连接');
     err.isTimeout = true;
     throw err;
   }
@@ -1115,10 +1136,10 @@ async function initEngine(mirrorOffset = 0) {
       postProgress(smoothPct, `正在加载 Python 内核 (${activeMirror.name} · ${elapsedSec}s)...`);
     }, 1200);
 
-    // 关键保护：Pyodide 0.26.4 的 instantiateWasm 断流时可能永不 reject，用 25 秒超时强行破除挂起
+    // 关键保护：Pyodide 0.26.4 的 instantiateWasm 断流时可能永不 reject，用 45 秒超时兼顾弱网下载与防挂起
     pyodide = await withTimeout(
       loadPyodide({ indexURL: activeMirror.url }),
-      25000,
+      45000,
       `${activeMirror.name} 下载 Python 内核超时`
     );
 

@@ -1,12 +1,24 @@
-# Netlify 静态站点部署配置（纯前端零构建）
+# Netlify 静态站点部署配置（纯前端零构建 + 同源 Pyodide 加速代理）
 [build]
   publish = "."
+
+# 优先直接提供仓库内 pyodide-cdn/ 自托管静态文件；仅对未打包的可选包透明回源 jsDelivr
+[[redirects]]
+  from = "/pyodide-cdn/*"
+  to = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/:splat"
+  status = 200
+  force = false
 
 [[headers]]
   for = "/*"
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/pyodide-cdn/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
   for = "/src/*"
